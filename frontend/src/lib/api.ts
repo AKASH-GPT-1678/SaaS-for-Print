@@ -8,10 +8,16 @@ export const api = axios.create({
 	baseURL: API_BASE_URL,
 });
 
+const publicAuth = new Set([
+	"/auth/login",
+	"/auth/register",
+	"/auth/forgot-password",
+	"/auth/reset-password",
+]);
+
 api.interceptors.request.use((config) => {
 	const token = useAuthStore.getState().token;
-	const isAuthRequest =
-		config.url === "/auth/login" || config.url === "/auth/register";
+	const isAuthRequest = publicAuth.has(config.url ?? "");
 	if (token && !isAuthRequest) {
 		config.headers.Authorization = `Bearer ${token}`;
 	}
@@ -23,8 +29,7 @@ api.interceptors.response.use(
 	(error: unknown) => {
 		if (axios.isAxiosError(error) && error.response?.status === 401) {
 			const requestUrl = error.config?.url;
-			const isAuthRequest =
-				requestUrl === "/auth/login" || requestUrl === "/auth/register";
+			const isAuthRequest = publicAuth.has(requestUrl ?? "");
 
 			if (!isAuthRequest) {
 				useAuthStore.getState().clearAuth();

@@ -8,7 +8,7 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
-import React, { use, useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/api";
 
 const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
@@ -19,48 +19,96 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 	const [uploading, setUploading] = useState(false);
 	const [status, setStatus] = useState("");
 	const [sent, setSent] = useState(false);
+	const [destination, setDestination] = useState<{
+		qrId: string;
+		receiverId: string;
+		shopName: string;
+	} | null>(null);
+	const [linkError, setLinkError] = useState("");
+	const [collectionCode, setCollectionCode] = useState("");
+	useEffect(() => {
+		const controller = new AbortController();
+		setDestination(null);
+		setLinkError("");
+		void fetch(`${API_BASE_URL}/qr/public/${userid}`, {
+			signal: controller.signal,
+		})
+			.then(async (response) => {
+				const data = await response.json();
+				if (!response.ok)
+					throw new Error(data.message || "This QR code is unavailable.");
+				if (!controller.signal.aborted) setDestination(data);
+			})
+			.catch((err) => {
+				if (!controller.signal.aborted)
+					setLinkError(
+						err instanceof Error
+							? err.message
+							: "Could not check this QR code. Please refresh.",
+					);
+			});
+		return () => controller.abort();
+	}, [userid]);
 
 	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const selectedFiles = e.target.files;
 
 		if (!selectedFiles?.length) return;
+		setStatus("");
+		setSent(false);
+		setCollectionCode("");
+		const all = [
+			...files.map((entry) => entry.file),
+			...Array.from(selectedFiles),
+		];
+		if (
+			all.length > 20 ||
+			all.some((file) => file.size > 10 * 1024 * 1024) ||
+			all.reduce((sum, file) => sum + file.size, 0) > 20 * 1024 * 1024
+		) {
+			setStatus(
+				"Choose up to 20 files, no more than 10 MB each and 20 MB in total.",
+			);
+			e.target.value = "";
+			return;
+		}
 
-		// convert FileList → array and store
-		setFiles((prev) => [
-			...prev,
-			...Array.from(selectedFiles, (file) => ({
-				id: crypto.randomUUID(),
-				file,
-			})),
-		]);
+		// Snapshot the live FileList before clearing the input for future selections.
+		const addedFiles = Array.from(selectedFiles, (file) => ({
+			id: crypto.randomUUID(),
+			file,
+		}));
+		setFiles((prev) => [...prev, ...addedFiles]);
+		e.target.value = "";
 	};
 
 	const removeFile = (id: string) => {
 		setFiles((prev) => prev.filter((entry) => entry.id !== id));
 	};
 	const sendFiles = async () => {
-		if (files.length === 0 || uploading) return;
+		if (files.length === 0 || uploading || !destination) return;
 		const trimmedNote = note.trim();
 		setStatus("");
 		setSent(false);
 		setUploading(true);
 		try {
-			for (const { file } of files) {
-				const formData = new FormData();
-				formData.append("file", file);
-				formData.append("receiverId", userid);
-				if (trimmedNote) formData.append("note", trimmedNote);
+			const formData = new FormData();
+			for (const { file } of files) formData.append("file", file);
+			formData.append("receiverId", destination.receiverId);
+			formData.append("qrId", destination.qrId);
+			if (trimmedNote) formData.append("note", trimmedNote);
 
-				const response = await fetch(`${API_BASE_URL}/docs/upload`, {
-					method: "POST",
-					body: formData,
-				});
+			const response = await fetch(`${API_BASE_URL}/docs/upload`, {
+				method: "POST",
+				body: formData,
+			});
 
-				if (!response.ok) {
-					const payload = await response.json().catch(() => null);
-					throw new Error(payload?.message || "Failed to upload");
-				}
+			if (!response.ok) {
+				const payload = await response.json().catch(() => null);
+				throw new Error(payload?.message || "Failed to upload");
 			}
+			const job = await response.json();
+			setCollectionCode(job.collectionCode);
 
 			setFiles([]);
 			setNote("");
@@ -100,8 +148,31 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 
 				<section className="mt-10 flex flex-1 flex-col sm:mt-14">
 					<p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6a8377]">
-						A simpler handoff
+						{destination?.shopName || "A simpler handoff"}
 					</p>
+					{!destination && (
+						<p
+							role={linkError ? "alert" : "status"}
+							className="mt-4 rounded-xl border border-[#dce5d8] bg-white p-4 text-sm text-[#79541c]"
+						>
+							{linkError || "Checking this shop’s QR code…"}
+						</p>
+					)}
+					{collectionCode && (
+						<div
+							role="status"
+							className="mt-5 rounded-2xl border border-[#b9d3b5] bg-[#e5eddf] p-5 text-center"
+						>
+							<p className="text-sm">Your collection code</p>
+							<p className="mt-2 text-4xl font-bold tracking-widest">
+								{collectionCode}
+							</p>
+							<p className="mt-3 text-sm text-[#365d4a]">
+								Show or tell this code to the shop. You don’t need to share your
+								name or number.
+							</p>
+						</div>
+					)}
 					<h1 className="mt-3 max-w-sm text-[2rem] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl">
 						Send your documents{" "}
 						<span className="text-[#608773]">to the shop.</span>
@@ -115,13 +186,18 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 						ref={inputRef}
 						type="file"
 						multiple
-						accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
+						accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png"
+						disabled={!destination || uploading}
 						onChange={handleFileChange}
 						className="sr-only"
 					/>
 					<button
 						type="button"
 						onClick={() => inputRef.current?.click()}
+						aria-label={
+							files.length ? "Add more documents" : "Choose documents"
+						}
+						disabled={!destination || uploading}
 						className="mt-7 flex min-h-36 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#a9bca8] bg-white/80 px-5 py-5 text-center shadow-[0_8px_28px_rgba(31,59,45,0.04)] transition hover:border-[#668a75] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#477c70]"
 					>
 						<span className="grid size-11 place-items-center rounded-full bg-[#e8efe4] text-[#285747]">
@@ -131,7 +207,7 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 							{files.length ? "Add more documents" : "Choose documents"}
 						</span>
 						<span className="mt-1 text-xs text-[#75847d]">
-							PDF, Word, Excel, PowerPoint, TXT or CSV
+							Documents, JPG or PNG · 10 MB per file · 20 MB total
 						</span>
 					</button>
 
@@ -221,7 +297,7 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 				<button
 					type="button"
 					onClick={sendFiles}
-					disabled={files.length === 0 || uploading}
+					disabled={files.length === 0 || uploading || !destination}
 					className="mx-auto flex min-h-14 w-full max-w-xl items-center justify-center rounded-2xl bg-[#173f37] px-5 text-base font-semibold text-white shadow-[0_8px_20px_rgba(23,63,55,0.17)] transition hover:bg-[#245347] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#477c70] disabled:cursor-not-allowed disabled:bg-[#c7d0c8] disabled:shadow-none"
 				>
 					{uploading

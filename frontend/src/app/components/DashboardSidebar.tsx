@@ -5,6 +5,7 @@ import {
 	ChevronRight,
 	Clock3,
 	FileText,
+	Images,
 	LayoutDashboard,
 	LogOut,
 	MessageSquareText,
@@ -22,6 +23,7 @@ const navigation = [
 	{ label: "Overview", href: "/dashboard", icon: LayoutDashboard },
 	{ label: "Manage QR", href: "/qr", icon: QrCode },
 	{ label: "Messages", href: "/chat", icon: MessageSquareText },
+	{ label: "Photo sheets", href: "/photo-sheet", icon: Images },
 	{ label: "Documents", href: "#", icon: FileText, soon: true },
 	{ label: "Customers", href: "#", icon: Users, soon: true },
 	{ label: "History", href: "#", icon: Clock3, soon: true },
@@ -139,13 +141,12 @@ export default function DashboardSidebar() {
 
 			<div className="space-y-1 border-t border-[#dfe8df] pt-3">
 				<Link
-					href="#"
-					onClick={(event) => event.preventDefault()}
-					className={`flex items-center rounded-xl px-3 py-3 text-sm font-semibold text-[#9aa9a1] ${
+					href="/settings"
+					className={`flex items-center rounded-xl px-3 py-3 text-sm font-semibold text-[#58706d] hover:bg-[#e8f0e6] focus-visible:outline-2 focus-visible:outline-[#477c70] ${
 						collapsed ? "justify-center" : "gap-3"
 					}`}
-					aria-disabled="true"
-					title={collapsed ? "Settings (coming soon)" : undefined}
+					aria-current={pathname === "/settings" ? "page" : undefined}
+					title={collapsed ? "Settings" : undefined}
 				>
 					<Settings size={19} aria-hidden="true" />
 					{!collapsed ? <span>Settings</span> : null}

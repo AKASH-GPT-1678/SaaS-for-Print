@@ -29,7 +29,12 @@ public class JwtService {
     }
 
     public String generateToken(String username) {
+        return generateToken(username, 0);
+    }
+
+    public String generateToken(String username, int authVersion) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put("version", authVersion);
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(username)
@@ -58,7 +63,18 @@ public class JwtService {
 
     public boolean validateToken(String token, UserDetails userDetails) {
         final String userName = extractUserName(token);
-        return userName.equals(userDetails.getUsername()) && !isExpiredToken(token);
+        return userName.equals(userDetails.getUsername()) && !isExpiredToken(token)
+                && (!(userDetails instanceof com.akashgpt.saasprint.model.UserPrincipal principal)
+                    || hasVersion(token, principal.getAuthVersion()));
+    }
+
+    public boolean hasVersion(String token, int version) {
+        Number tokenVersion = extractAllClaims(token).get("version", Number.class);
+        return (tokenVersion == null ? 0 : tokenVersion.intValue()) == version;
+    }
+
+    public java.time.Instant expiresAt(String token) {
+        return extractExpiration(token).toInstant();
     }
 
     private boolean isExpiredToken(String token) {

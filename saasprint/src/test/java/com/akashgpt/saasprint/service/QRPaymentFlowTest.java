@@ -88,7 +88,7 @@ class QRPaymentFlowTest {
     @Test void paidGenerationIsRetryableAndDoesNotCreateAnotherRecord() throws Exception {
         owned(); qr.setPaymentStatus(QRPaymentStatus.PAID);
         var image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
-        String destination = "http://localhost:3000/upload/" + user.getId();
+        String destination = "http://localhost:3000/upload/" + qr.getId();
         when(documents.generateQRCode(destination)).thenReturn(image);
         when(storage.uploadFile(image, "qr/" + qr.getId() + ".png")).thenReturn("https://storage.example/qr.png");
         service.generateQR(qr.getId()); service.generateQR(qr.getId());

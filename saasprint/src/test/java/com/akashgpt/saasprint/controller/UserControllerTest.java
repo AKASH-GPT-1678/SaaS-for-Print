@@ -39,7 +39,7 @@ class UserControllerTest {
         when(userRepo.findByEmail("owner@example.com")).thenReturn(account);
         when(authenticationManager.authenticate(any())).thenReturn(
                 new UsernamePasswordAuthenticationToken("cityprint", null));
-        when(jwtService.generateToken("cityprint")).thenReturn("token");
+        when(jwtService.generateToken("cityprint", 0)).thenReturn("token");
 
         var result = controller.login(new LoginUserRequest(" Owner@Example.COM ", "password"));
 

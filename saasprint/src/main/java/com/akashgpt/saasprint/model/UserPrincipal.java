@@ -18,6 +18,10 @@ public class UserPrincipal implements UserDetails {
 
     }
 
+    public int getAuthVersion() {
+        return user.getAuthVersion() == null ? 0 : user.getAuthVersion();
+    }
+
     /**
      * @return
      */

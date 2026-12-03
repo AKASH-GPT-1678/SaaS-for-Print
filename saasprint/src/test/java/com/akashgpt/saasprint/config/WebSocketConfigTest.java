@@ -25,10 +25,12 @@ class WebSocketConfigTest {
     private final JwtService jwtService = new JwtService(UUID.randomUUID().toString());
     private final MessageChannel channel = mock(MessageChannel.class);
     private final ChannelInterceptor interceptor;
+    private final WebSocketConfig config;
 
     WebSocketConfigTest() {
         var registration = mock(ChannelRegistration.class);
-        new WebSocketConfig(jwtService, userRepo).configureClientInboundChannel(registration);
+        config = new WebSocketConfig(jwtService, userRepo);
+        config.configureClientInboundChannel(registration);
         var captured = ArgumentCaptor.forClass(ChannelInterceptor.class);
         verify(registration).interceptors(captured.capture());
         interceptor = captured.getValue();
@@ -75,6 +77,42 @@ class WebSocketConfigTest {
             message.setDestination("/topic/user/" + UUID.randomUUID());
             assertThrows(AccessDeniedException.class, () -> accept(message));
         }
+    }
+
+    @Test
+    void passwordChangesPreventReconnectingWithPreviousTokens() {
+        var shop = new User();
+        shop.setId(UUID.randomUUID());
+        shop.setAuthVersion(1);
+        when(userRepo.findByUsername("shop")).thenReturn(shop);
+        var connect = StompHeaderAccessor.create(StompCommand.CONNECT);
+        connect.setNativeHeader("Authorization", "Bearer " + jwtService.generateToken("shop", 0));
+        assertThrows(AccessDeniedException.class, () -> accept(connect));
+        connect.setNativeHeader("Authorization", "Bearer " + jwtService.generateToken("shop", 1));
+        accept(connect);
+        assertEquals(shop.getId().toString(), connect.getUser().getName());
+    }
+
+    @Test
+    void passwordChangesStopDocumentDeliveryToAnAlreadyConnectedSocket() {
+        var shop = new User(); shop.setId(UUID.randomUUID());
+        when(userRepo.findByUsername("shop")).thenReturn(shop);
+        when(userRepo.findById(shop.getId())).thenReturn(java.util.Optional.of(shop));
+        var connect = StompHeaderAccessor.create(StompCommand.CONNECT);
+        connect.setSessionId("socket-1");
+        connect.setNativeHeader("Authorization", "Bearer " + jwtService.generateToken("shop", 0));
+        accept(connect);
+
+        var registration = mock(ChannelRegistration.class);
+        config.configureClientOutboundChannel(registration);
+        var captured = ArgumentCaptor.forClass(ChannelInterceptor.class);
+        verify(registration).interceptors(captured.capture());
+        var outgoing = StompHeaderAccessor.create(StompCommand.MESSAGE);
+        outgoing.setSessionId("socket-1");
+        var message = MessageBuilder.createMessage(new byte[0], outgoing.getMessageHeaders());
+        org.junit.jupiter.api.Assertions.assertNotNull(captured.getValue().preSend(message, channel));
+        shop.setAuthVersion(1);
+        org.junit.jupiter.api.Assertions.assertNull(captured.getValue().preSend(message, channel));
     }
 
     private void accept(StompHeaderAccessor headers) {

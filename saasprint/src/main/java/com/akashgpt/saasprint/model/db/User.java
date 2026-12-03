@@ -31,7 +31,25 @@ public class User {
     private String username;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String password;
+
+    @Column(length = 80)
+    private String shopName;
+
+    private Long collectionSequence;
+
+    private Integer authVersion;
+
+    @JsonIgnore
+    @Column(length = 64)
+    private String resetTokenHash;
+
+    @JsonIgnore
+    private java.time.Instant resetExpiresAt;
+
+    @JsonIgnore
+    private java.time.Instant resetRequestedAt;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @JsonIgnore

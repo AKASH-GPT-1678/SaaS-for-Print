@@ -5,6 +5,11 @@ import { API_BASE_URL } from "@/lib/api";
 let stompClient: Client | null = null;
 
 export interface FileNotification {
+	jobId: string;
+	collectionCode: string;
+	status: "NEW" | "PRINTING" | "DONE";
+	fileCount: number;
+	createdAt: string;
 	documentId: string;
 	receiverId: string;
 	fileName: string;
@@ -19,6 +24,7 @@ export const connectSocket = (
 	token: string,
 	onMessage?: (data: FileNotification) => void,
 	onConnectionChange?: (connected: boolean) => void,
+	onJobChange?: (job: import("@/lib/jobs").PrintJob) => void,
 ): void => {
 	const client = new Client({
 		webSocketFactory: () => new SockJS(`${API_BASE_URL}/ws`),
@@ -28,8 +34,9 @@ export const connectSocket = (
 		onConnect: () => {
 			onConnectionChange?.(true);
 			client.subscribe(`/topic/user/${userId}`, (message: IMessage) => {
-				const data: FileNotification = JSON.parse(message.body);
-				onMessage?.(data);
+				const data = JSON.parse(message.body);
+				if (data.type === "JOB_STATUS") onJobChange?.(data.job);
+				else onMessage?.(data as FileNotification);
 			});
 		},
 

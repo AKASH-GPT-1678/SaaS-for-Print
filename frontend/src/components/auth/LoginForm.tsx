@@ -138,6 +138,12 @@ export function LoginForm({ registered = false }: { registered?: boolean }) {
 					}}
 				/>
 				{error && <AuthFeedback message={error} />}
+				<Link
+					href="/recover"
+					className="block rounded text-right text-sm font-medium text-[#275e4c] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#477c70]"
+				>
+					Forgot your password?
+				</Link>
 				<Button
 					type="submit"
 					disabled={loading}

@@ -65,6 +65,7 @@ export default function QrManager() {
 		createQr,
 		resumeCheckout,
 		retryGeneration,
+		setQrActive,
 		busy,
 		error,
 		progress,
@@ -261,9 +262,11 @@ export default function QrManager() {
 									<span className={code.active ? styles.active : styles.paused}>
 										{code.active
 											? "Active"
-											: code.paymentStatus === "PAID"
-												? "Ready to generate"
-												: "Payment pending"}
+											: code.generatedAt
+												? "Paused"
+												: code.paymentStatus === "PAID"
+													? "Ready to generate"
+													: "Payment pending"}
 									</span>
 									<button
 										type="button"
@@ -340,8 +343,14 @@ export default function QrManager() {
 										)}
 										<button
 											type="button"
-											disabled
-											title="Pausing saved codes is coming soon"
+											disabled={busy || !code.generatedAt}
+											title={
+												code.active ? "Pause new uploads" : "Reactivate this QR"
+											}
+											onClick={async () => {
+												await setQrActive(code.id, !code.active);
+												await refreshCodes();
+											}}
 											aria-label={`${code.active ? "Pause" : "Activate"} ${code.name}`}
 										>
 											{code.active ? <Pause size={16} /> : <Play size={16} />}

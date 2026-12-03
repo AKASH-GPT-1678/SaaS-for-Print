@@ -122,8 +122,8 @@ public class QRServiceImpl implements QRService {
                     "Verified payment is required before QR generation");
         // Repeating a request for an already generated QR returns the same code.
         if (qr.getGeneratedAt() != null)
-            return documents.generateQRCode(qr.getQrCodeUrl());
-        String destination = frontend.replaceAll("/$", "") + "/upload/" + qr.getUser().getId();
+            return documents.generateQRCode(destination(qr));
+        String destination = destination(qr);
         BufferedImage image = documents.generateQRCode(destination);
         if (awsStorageEnabled) {
             String imageUrl = storage.uploadFile(image, "qr/" + qr.getId() + ".png");
@@ -144,14 +144,27 @@ public class QRServiceImpl implements QRService {
         return result;
     }
 
+    private String destination(QRCode qr) {
+        return frontend.replaceAll("/$", "") + "/upload/" + qr.getId();
+    }
+
+    @Transactional
+    public void setActive(UUID id, boolean active) {
+        QRCode qr = locked(id);
+        if (qr.getPaymentStatus() != QRPaymentStatus.PAID || qr.getGeneratedAt() == null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Generate the paid QR before changing its status");
+        qr.setActive(active);
+        codes.saveAndFlush(qr);
+    }
+
     private QRCodeResponse view(QRCode qr) throws Exception {
         String image = null;
         if (qr.getGeneratedAt() != null && qr.getPaymentStatus() == QRPaymentStatus.PAID) {
             var bytes = new ByteArrayOutputStream();
-            ImageIO.write(documents.generateQRCode(qr.getQrCodeUrl()), "PNG", bytes);
+            ImageIO.write(documents.generateQRCode(destination(qr)), "PNG", bytes);
             image = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes.toByteArray());
         }
-        return new QRCodeResponse(qr.getId(), qr.getName(), qr.getQrCodeUrl(), qr.isActive(),
+        return new QRCodeResponse(qr.getId(), qr.getName(), qr.getGeneratedAt() == null ? null : destination(qr), qr.isActive(),
                 qr.getPaymentStatus(), qr.getCreatedAt(), qr.getGeneratedAt(), image, qr.getAmountPaise(),
                 qr.getCurrency());
     }

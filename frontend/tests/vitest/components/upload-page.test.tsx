@@ -7,6 +7,8 @@ import UploadPage from "@/app/upload/[userid]/page";
 // Component tests mock the API boundary; the Java backend is not required.
 vi.mock("@/lib/api", () => ({ API_BASE_URL: "http://api.test" }));
 
+const upload = vi.hoisted(() => vi.fn());
+const qrId = "00000000-0000-4000-8000-000000000002";
 const receiverId = "00000000-0000-4000-8000-000000000001";
 
 async function renderUploadPage() {
@@ -19,9 +21,7 @@ async function renderUploadPage() {
 			</Suspense>,
 		);
 	});
-	await screen.findByRole("heading", {
-		name: "Send your documents to the shop.",
-	});
+	await screen.findByText("City Print");
 	const input = document.querySelector<HTMLInputElement>('input[type="file"]');
 	if (!input) throw new Error("Upload input was not rendered");
 	return { user, input };
@@ -29,7 +29,19 @@ async function renderUploadPage() {
 
 describe("customer upload page", () => {
 	beforeEach(() => {
-		vi.stubGlobal("fetch", vi.fn());
+		upload.mockReset();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((url, options) => {
+				if (String(url).includes("/qr/public/"))
+					return Promise.resolve(
+						new Response(
+							JSON.stringify({ qrId, receiverId, shopName: "City Print" }),
+						),
+					);
+				return upload(url, options);
+			}),
+		);
 	});
 
 	it("prevents sending when no document is selected", async () => {
@@ -42,7 +54,7 @@ describe("customer upload page", () => {
 		expect(
 			screen.getByText("Your selected files will appear here."),
 		).toBeInTheDocument();
-		expect(fetch).not.toHaveBeenCalled();
+		expect(upload).not.toHaveBeenCalled();
 	});
 
 	it("lets the customer select and remove a document", async () => {
@@ -67,7 +79,11 @@ describe("customer upload page", () => {
 	});
 
 	it("sends the document to the right receiver and clears it after success", async () => {
-		vi.mocked(fetch).mockResolvedValue(new Response("{}", { status: 200 }));
+		upload.mockResolvedValue(
+			new Response(JSON.stringify({ collectionCode: "P0001" }), {
+				status: 202,
+			}),
+		);
 		const { user, input } = await renderUploadPage();
 		const file = new File(["hello"], "notes.txt", { type: "text/plain" });
 		await user.upload(input, file);
@@ -79,13 +95,15 @@ describe("customer upload page", () => {
 		expect(
 			await screen.findByText("Files sent to the shop."),
 		).toBeInTheDocument();
-		expect(fetch).toHaveBeenCalledOnce();
-		const [url, options] = vi.mocked(fetch).mock.calls[0];
+		expect(upload).toHaveBeenCalledOnce();
+		const [url, options] = upload.mock.calls[0];
 		expect(url).toBe("http://api.test/docs/upload");
 		expect(options?.method).toBe("POST");
 		if (!options) throw new Error("Upload request options were not provided");
 		const body = options.body as FormData;
 		expect(body.get("receiverId")).toBe(receiverId);
+		expect(body.get("qrId")).toBe(qrId);
+		expect(screen.getByText("P0001")).toBeInTheDocument();
 		expect(body.get("file")).toBe(file);
 		expect(body.has("note")).toBe(false);
 		expect(
@@ -93,8 +111,10 @@ describe("customer upload page", () => {
 		).toBeInTheDocument();
 	});
 
-	it("sends the optional note with each selected file and clears it on success", async () => {
-		vi.mocked(fetch).mockImplementation(async () => new Response("{}"));
+	it("sends multiple files together with one note and one collection code", async () => {
+		upload.mockImplementation(
+			async () => new Response(JSON.stringify({ collectionCode: "P0001" })),
+		);
 		const { user, input } = await renderUploadPage();
 		const note = screen.getByRole("textbox", {
 			name: "Note for the shop (optional)",
@@ -110,8 +130,8 @@ describe("customer upload page", () => {
 			}),
 		);
 		await screen.findByText("Files sent to the shop.");
-		expect(fetch).toHaveBeenCalledTimes(2);
-		for (const [, options] of vi.mocked(fetch).mock.calls) {
+		expect(upload).toHaveBeenCalledTimes(1);
+		for (const [, options] of upload.mock.calls) {
 			if (!options) throw new Error("Upload request options were not provided");
 			expect((options.body as FormData).get("note")).toBe(
 				"Aman, please print 2 copies",
@@ -121,7 +141,7 @@ describe("customer upload page", () => {
 	});
 
 	it("keeps the document selected and shows the backend error on failure", async () => {
-		vi.mocked(fetch).mockResolvedValue(
+		upload.mockResolvedValue(
 			new Response(JSON.stringify({ message: "Receiver not found" }), {
 				status: 404,
 			}),
@@ -152,7 +172,7 @@ describe("customer upload page", () => {
 
 	it("blocks duplicate submissions while the upload is pending", async () => {
 		let finishUpload: (response: Response) => void = () => {};
-		vi.mocked(fetch).mockImplementation(
+		upload.mockImplementation(
 			() =>
 				new Promise<Response>((resolve) => {
 					finishUpload = resolve;
@@ -173,9 +193,13 @@ describe("customer upload page", () => {
 		});
 		expect(sendingButton).toBeDisabled();
 		await user.click(sendingButton);
-		expect(fetch).toHaveBeenCalledOnce();
+		expect(upload).toHaveBeenCalledOnce();
 		await act(async () => {
-			finishUpload(new Response("{}", { status: 200 }));
+			finishUpload(
+				new Response(JSON.stringify({ collectionCode: "P0001" }), {
+					status: 202,
+				}),
+			);
 		});
 		expect(
 			await screen.findByText("Files sent to the shop."),
