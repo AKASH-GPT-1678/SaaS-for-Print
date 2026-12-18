@@ -1,5 +1,6 @@
 import {
 	ArrowUpRight,
+	FileText,
 	Images,
 	MessageSquareText,
 	QrCode,
@@ -27,6 +28,12 @@ const tools = [
 		href: "/photo-sheet",
 		icon: Images,
 		description: "Turn one prepared photo into a sheet of 8 or 16 copies.",
+	},
+	{
+		name: "Agreement templates",
+		href: "/agreements",
+		icon: FileText,
+		description: "Write reusable agreements, fill in fields, and print on A4.",
 	},
 	{
 		name: "Account settings",

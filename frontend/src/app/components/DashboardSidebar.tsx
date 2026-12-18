@@ -24,6 +24,7 @@ const navigation = [
 	{ label: "Manage QR", href: "/qr", icon: QrCode },
 	{ label: "Messages", href: "/chat", icon: MessageSquareText },
 	{ label: "Photo sheets", href: "/photo-sheet", icon: Images },
+	{ label: "Agreements", href: "/agreements", icon: FileText },
 	{ label: "Documents", href: "#", icon: FileText, soon: true },
 	{ label: "Customers", href: "#", icon: Users, soon: true },
 	{ label: "History", href: "#", icon: Clock3, soon: true },
@@ -89,7 +90,7 @@ export default function DashboardSidebar() {
 				</button>
 			) : null}
 
-			<nav className="mt-8 flex-1" aria-label="Dashboard navigation">
+			<nav className="mt-8" aria-label="Dashboard navigation">
 				<p
 					className={`mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7c9189] ${
 						collapsed ? "text-center" : ""
@@ -99,7 +100,9 @@ export default function DashboardSidebar() {
 				</p>
 				<div className="space-y-1">
 					{navigation.map(({ label, href, icon: Icon, soon }) => {
-						const active = href !== "#" && pathname === href;
+						const active =
+							href !== "#" &&
+							(pathname === href || pathname.startsWith(`${href}/`));
 						return (
 							<Link
 								key={label}
@@ -138,6 +141,20 @@ export default function DashboardSidebar() {
 					})}
 				</div>
 			</nav>
+
+			<button
+				type="button"
+				onClick={() => setCollapsed((current) => !current)}
+				className="mt-3 flex min-h-12 flex-1 items-center justify-center rounded-xl text-[#9bad9e] transition-colors hover:bg-[#e8f0e6] hover:text-[#173f37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#477c70]"
+				aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+				title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+			>
+				{collapsed ? (
+					<ChevronRight size={18} aria-hidden="true" />
+				) : (
+					<ChevronLeft size={18} aria-hidden="true" />
+				)}
+			</button>
 
 			<div className="space-y-1 border-t border-[#dfe8df] pt-3">
 				<Link
