@@ -205,4 +205,143 @@ describe("customer upload page", () => {
 			await screen.findByText("Files sent to the shop."),
 		).toBeInTheDocument();
 	});
+
+	it("limits the note to 300 characters", async () => {
+		await renderUploadPage();
+		expect(
+			screen.getByRole("textbox", { name: "Note for the shop (optional)" }),
+		).toHaveAttribute("maxlength", "300");
+	});
+
+	it("accepts photos as well as documents", async () => {
+		const { input } = await renderUploadPage();
+		const accept = input.getAttribute("accept") ?? "";
+		for (const extension of [".pdf", ".docx", ".jpg", ".jpeg", ".png"])
+			expect(accept).toContain(extension);
+	});
+
+	it("refuses a file over 10 MB and keeps the current selection", async () => {
+		const { user, input } = await renderUploadPage();
+		await user.upload(input, textFile("small.txt", 10));
+		await user.upload(input, textFile("big.pdf", 10 * 1024 * 1024 + 1));
+		expect(
+			await screen.findByText(
+				"Choose up to 20 files, no more than 10 MB each and 20 MB in total.",
+			),
+		).toBeInTheDocument();
+		expect(screen.getByText("small.txt")).toBeInTheDocument();
+		expect(screen.queryByText("big.pdf")).not.toBeInTheDocument();
+	});
+
+	it("refuses a selection that goes over 20 MB in total", async () => {
+		const { user, input } = await renderUploadPage();
+		await user.upload(input, [
+			textFile("one.pdf", 8 * 1024 * 1024),
+			textFile("two.pdf", 8 * 1024 * 1024),
+		]);
+		await user.upload(input, textFile("three.pdf", 8 * 1024 * 1024));
+		expect(await screen.findByText(/20 MB in total/)).toBeInTheDocument();
+		expect(screen.getByText("one.pdf")).toBeInTheDocument();
+		expect(screen.queryByText("three.pdf")).not.toBeInTheDocument();
+	});
+
+	it("allows exactly 20 files but refuses a 21st", async () => {
+		const { user, input } = await renderUploadPage();
+		await user.upload(
+			input,
+			Array.from({ length: 20 }, (_, i) => textFile(`file-${i}.txt`, 1)),
+		);
+		expect(screen.getByText("file-19.txt")).toBeInTheDocument();
+		expect(screen.queryByText(/20 MB in total/)).not.toBeInTheDocument();
+		await user.upload(input, textFile("extra.txt", 1));
+		expect(await screen.findByText(/up to 20 files/)).toBeInTheDocument();
+		expect(screen.queryByText("extra.txt")).not.toBeInTheDocument();
+	});
+
+	it("shows the collection code and clears it when the customer starts another handoff", async () => {
+		upload.mockResolvedValue(
+			new Response(JSON.stringify({ collectionCode: "P0042" })),
+		);
+		const { user, input } = await renderUploadPage();
+		await user.upload(input, textFile("notes.txt", 5));
+		await user.click(
+			screen.getByRole("button", { name: /Send 1 file to the shop/ }),
+		);
+		expect(await screen.findByText("Your collection code")).toBeInTheDocument();
+		expect(screen.getByText("P0042")).toBeInTheDocument();
+		await user.upload(input, textFile("next.txt", 5));
+		expect(screen.queryByText("P0042")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Files sent to the shop."),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows no collection code when the upload fails", async () => {
+		upload.mockResolvedValue(new Response("{}", { status: 500 }));
+		const { user, input } = await renderUploadPage();
+		await user.upload(input, textFile("notes.txt", 5));
+		await user.click(
+			screen.getByRole("button", { name: /Send 1 file to the shop/ }),
+		);
+		expect(await screen.findByText("Failed to upload")).toBeInTheDocument();
+		expect(screen.queryByText("Your collection code")).not.toBeInTheDocument();
+	});
+
+	it("blocks uploads and explains when the shop's QR code is unavailable", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				Response.json({ message: "QR code is paused" }, { status: 404 }),
+			),
+		);
+		await renderWithoutWaiting();
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"QR code is paused",
+		);
+		expect(
+			screen.getByRole("button", { name: "Choose documents" }),
+		).toBeDisabled();
+		expect(
+			screen.getByRole("button", {
+				name: /Send \d+ files? to the shop|Choose documents to continue/,
+			}),
+		).toBeDisabled();
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows an error when the QR code check cannot reach the server", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new Error("Failed to fetch");
+			}),
+		);
+		await renderWithoutWaiting();
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Failed to fetch",
+		);
+	});
+
+	it("names the shop once the QR code is verified", async () => {
+		await renderUploadPage();
+		expect(screen.getByText("City Print")).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
 });
+
+async function renderWithoutWaiting() {
+	const params = Promise.resolve({ userid: receiverId });
+	await act(async () => {
+		render(
+			<Suspense fallback={null}>
+				<UploadPage params={params} />
+			</Suspense>,
+		);
+	});
+}
+
+function textFile(name: string, size: number) {
+	const file = new File(["x"], name, { type: "text/plain" });
+	Object.defineProperty(file, "size", { value: size });
+	return file;
+}

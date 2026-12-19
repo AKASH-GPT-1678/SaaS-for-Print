@@ -95,4 +95,39 @@ describe("shop job queue", () => {
 		expect(screen.getByText("two.pdf")).toBeInTheDocument();
 		expect(screen.getAllByRole("link", { name: "Download" })).toHaveLength(2);
 	});
+	it("shows an error when the saved queue cannot load and still accepts live files", async () => {
+		vi.mocked(api.get).mockRejectedValue(new Error("Queue unavailable"));
+		render(<ShopInbox />);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Queue unavailable",
+		);
+		expect(connectSocket).toHaveBeenCalled();
+	});
+	it("keeps the old status and shows an error when a status change fails", async () => {
+		vi.mocked(api.patch).mockRejectedValue(new Error("Could not save"));
+		const user = userEvent.setup();
+		render(<ShopInbox />);
+		await screen.findByText("P0001");
+		await user.selectOptions(
+			screen.getByRole("combobox", { name: "Job status" }),
+			"DONE",
+		);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Could not save",
+		);
+		expect(screen.getByRole("combobox", { name: "Job status" })).toHaveValue(
+			"NEW",
+		);
+	});
+	it("reflects the socket connection state", async () => {
+		render(<ShopInbox />);
+		await screen.findByText("P0001");
+		expect(screen.getByRole("status")).toHaveTextContent("Connecting");
+		const onConnection = vi.mocked(connectSocket).mock.calls.at(-1)?.[3];
+		if (!onConnection) throw new Error("Inbox did not watch the connection");
+		act(() => onConnection(true));
+		expect(screen.getByRole("status")).toHaveTextContent("Live inbox");
+		act(() => onConnection(false));
+		expect(screen.getByRole("status")).toHaveTextContent("Connecting");
+	});
 });
