@@ -69,4 +69,49 @@ describe("password recovery", () => {
 			screen.getByRole("link", { name: "Request a new link" }),
 		).toHaveAttribute("href", "/recover");
 	});
+	it("sends the token with the new password and confirms the reset", async () => {
+		vi.mocked(api.post).mockResolvedValue({
+			data: { message: "Your password has been reset." },
+		});
+		const user = userEvent.setup();
+		render(<PasswordRecoveryForm token="reset-token" />);
+		await user.type(
+			screen.getByLabelText("New password", { exact: true }),
+			"new-password",
+		);
+		await user.type(
+			screen.getByLabelText("Confirm new password"),
+			"new-password",
+		);
+		await user.click(screen.getByRole("button", { name: "Reset password" }));
+		expect(api.post).toHaveBeenCalledWith("/auth/reset-password", {
+			token: "reset-token",
+			newPassword: "new-password",
+		});
+		expect(await screen.findByRole("status")).toHaveTextContent("been reset");
+		expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+	});
+	it("cannot be submitted from a reset link without a token", () => {
+		render(<PasswordRecoveryForm token="" />);
+		expect(
+			screen.getByRole("button", { name: "Reset password" }),
+		).toBeDisabled();
+		expect(api.post).not.toHaveBeenCalled();
+	});
+	it("shows an error when the reset link request fails", async () => {
+		vi.mocked(api.post).mockRejectedValue(new Error("Too many requests"));
+		const user = userEvent.setup();
+		render(<PasswordRecoveryForm />);
+		await user.type(
+			screen.getByLabelText("Email address"),
+			"owner@example.com",
+		);
+		await user.click(screen.getByRole("button", { name: "Send reset link" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Too many requests",
+		);
+		expect(
+			screen.getByRole("link", { name: "Back to sign in" }),
+		).toHaveAttribute("href", "/login");
+	});
 });
