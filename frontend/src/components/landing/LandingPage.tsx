@@ -1,5 +1,4 @@
 "use client";
-import { DM_Sans, Manrope } from "next/font/google";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { useAuthStore } from "@/stores/auth-store";
@@ -13,18 +12,8 @@ import {
 	ShopSection,
 	ToolkitSection,
 } from "./LandingSections";
+import { landingFonts } from "./landingFonts";
 import { cx } from "./landingStyles";
-
-const dmSans = DM_Sans({
-	subsets: ["latin"],
-	display: "swap",
-	variable: "--font-dm-sans",
-});
-const manrope = Manrope({
-	subsets: ["latin"],
-	display: "swap",
-	variable: "--font-manrope",
-});
 
 export function LandingPage() {
 	const router = useRouter();
@@ -38,7 +27,7 @@ export function LandingPage() {
 	}, [isHydrated, token, router]);
 
 	return (
-		<div className={`${cx("landing")} ${dmSans.variable} ${manrope.variable}`}>
+		<div className={`${cx("landing")} ${landingFonts}`}>
 			<LandingHeader />
 			<main>
 				<LandingHero />

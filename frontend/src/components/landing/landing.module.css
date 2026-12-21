@@ -1195,6 +1195,20 @@
 	font-size: 9px;
 	color: #6d8677;
 }
+.public-intro p {
+	margin-top: 1rem;
+	line-height: 1.65;
+}
+.landing .public-link {
+	color: #275e4c;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.landing .public-link:focus-visible {
+	outline: 2px solid #477c70;
+	outline-offset: 4px;
+}
 .footer {
 	background: #f8f7f2;
 }
@@ -1211,8 +1225,9 @@
 	max-width: 260px;
 }
 .footer-links {
-	display: flex;
-	gap: 95px;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: clamp(16px, 5vw, 72px);
 }
 .footer-links > div {
 	display: flex;
@@ -1833,7 +1848,7 @@
 		gap: 32px;
 	}
 	.footer-links {
-		gap: 60px;
+		gap: 16px;
 	}
 	.footer-bottom {
 		flex-direction: column;

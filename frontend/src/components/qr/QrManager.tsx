@@ -440,7 +440,16 @@ export default function QrManager() {
 						</label>
 						<small>
 							Continue to payment. Your QR is generated after payment is
-							verified. The amount is shown in checkout.
+							verified. The amount is shown in checkout. See{" "}
+							<Link
+								href="/refunds"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline underline-offset-4"
+							>
+								Payments and refunds
+							</Link>
+							.
 						</small>
 						<CheckoutButton
 							className={styles.primary}

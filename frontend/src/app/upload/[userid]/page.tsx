@@ -8,6 +8,7 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
+import Link from "next/link";
 import React, { use, useState } from "react";
 import { API_BASE_URL } from "@/lib/api";
 
@@ -206,6 +207,27 @@ const Page = ({ params }: { params: Promise<{ userid: string }> }) => {
 							<ShieldCheck size={15} className="text-[#62836e]" />
 							<span>Your files go directly to the print shop.</span>
 						</div>
+						<nav
+							aria-label="Upload assistance"
+							className="mb-3 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-medium text-[#365d4a]"
+						>
+							<Link
+								href="/help#sending-files"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline underline-offset-4"
+							>
+								Upload help
+							</Link>
+							<Link
+								href="/privacy"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline underline-offset-4"
+							>
+								Privacy Policy
+							</Link>
+						</nav>
 						{status && (
 							<p
 								role="status"
