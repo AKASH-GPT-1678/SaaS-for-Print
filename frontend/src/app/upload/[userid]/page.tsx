@@ -8,6 +8,7 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
+import Link from "next/link";
 import React, { use, useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/api";
 
