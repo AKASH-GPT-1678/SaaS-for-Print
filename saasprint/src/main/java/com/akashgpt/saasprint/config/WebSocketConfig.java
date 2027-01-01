@@ -24,6 +24,16 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    public record ShopSession(java.util.UUID id, int version, java.time.Instant expiresAt) implements Principal {
+        @Override public String getName() { return id.toString(); }
+        public boolean isCurrent(User user) {
+            return user != null && id.equals(user.getId()) && expiresAt.isAfter(java.time.Instant.now())
+                && version == (user.getAuthVersion() == null ? 0 : user.getAuthVersion());
+        }
+    }
+
+    private final java.util.Map<String, ShopSession> sessions = new java.util.concurrent.ConcurrentHashMap<>();
+
     private final JwtService jwtService;
     private final UserRepo userRepo;
 
@@ -51,7 +61,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
                 switch (headers.getCommand()) {
                     case CONNECT, STOMP -> {
-                        headers.setUser(authenticate(headers.getFirstNativeHeader("Authorization")));
+                        ShopSession principal = authenticate(headers.getFirstNativeHeader("Authorization"));
+                        headers.setUser(principal);
+                        if (headers.getSessionId() != null) sessions.put(headers.getSessionId(), principal);
                         headers.removeNativeHeader("Authorization");
                     }
                     case SUBSCRIBE -> {
@@ -60,9 +72,28 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                             throw new AccessDeniedException("Inbox subscription denied");
                         }
                     }
-                    case UNSUBSCRIBE, DISCONNECT -> { }
+                    case UNSUBSCRIBE -> { }
+                    case DISCONNECT -> { if (headers.getSessionId() != null) sessions.remove(headers.getSessionId()); }
                     default -> throw new AccessDeniedException("Unsupported inbox command");
                 }
+                return message;
+            }
+        });
+    }
+
+    @org.springframework.context.event.EventListener
+    public void disconnected(org.springframework.web.socket.messaging.SessionDisconnectEvent event) {
+        sessions.remove(event.getSessionId());
+    }
+
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(new ChannelInterceptor() {
+            @Override public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                var headers = StompHeaderAccessor.wrap(message);
+                if (headers.getMessageType() != org.springframework.messaging.simp.SimpMessageType.MESSAGE) return message;
+                ShopSession session = headers.getSessionId() == null ? null : sessions.get(headers.getSessionId());
+                if (session == null || !session.isCurrent(userRepo.findById(session.id()).orElse(null))) return null;
                 return message;
             }
         });
@@ -72,19 +103,21 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
         registration
                 .setMessageSizeLimit(15 * 1024 * 1024)
-                .setSendBufferSizeLimit(20 * 1024 * 1024)
-                .setSendTimeLimit(20_000);
+                .setSendBufferSizeLimit(32 * 1024 * 1024)
+                .setSendTimeLimit(60_000);
     }
 
-    private Principal authenticate(String authorization) {
+    private ShopSession authenticate(String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new AccessDeniedException("Inbox authentication required");
         }
         try {
             String username = jwtService.extractUserName(authorization.substring(7));
             User shop = userRepo.findByUsername(username);
-            if (shop != null) {
-                return () -> shop.getId().toString();
+            if (shop != null && jwtService.hasVersion(authorization.substring(7),
+                    shop.getAuthVersion() == null ? 0 : shop.getAuthVersion())) {
+                return new ShopSession(shop.getId(), shop.getAuthVersion() == null ? 0 : shop.getAuthVersion(),
+                    jwtService.expiresAt(authorization.substring(7)));
             }
         } catch (JwtException | IllegalArgumentException ex) {
             throw new AccessDeniedException("Invalid inbox credentials");

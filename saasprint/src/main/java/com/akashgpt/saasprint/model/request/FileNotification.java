@@ -16,6 +16,12 @@ public class FileNotification {
     @Schema(description = "Unique ID for this file delivery")
     private UUID documentId;
 
+    private UUID jobId;
+    private String collectionCode;
+    private com.akashgpt.saasprint.model.db.JobStatus status;
+    private int fileCount;
+    private java.time.Instant createdAt;
+
     @Schema(description = "Receiving shop account ID", example = "3f54dcb8-5119-4b93-a88f-3a3b8040bcc7")
     private UUID receiverId;
 

@@ -1,0 +1,110 @@
+.document {
+	font:
+		12pt / 1.48 Georgia,
+		"Times New Roman",
+		serif;
+	color: #181c1b;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.document :is(h1, h2, h3) {
+	font-weight: 700;
+	line-height: 1.2;
+	margin: 0 0 0.55em;
+}
+.document h1 {
+	font-size: 20pt;
+}
+.document h2 {
+	font-size: 16pt;
+}
+.document h3 {
+	font-size: 13pt;
+}
+.document p {
+	margin: 0 0 0.65em;
+}
+.document :is(ul, ol) {
+	padding-inline-start: 1.7em;
+	margin: 0 0 0.65em;
+}
+.document ul {
+	list-style-type: disc;
+}
+.document ol {
+	list-style-type: decimal;
+}
+.document :is(u, strong, em) {
+	text-decoration-skip-ink: auto;
+}
+.document [contenteditable="true"] {
+	min-height: min(55vh, 230mm);
+	outline: none;
+}
+.document [data-edit-field] {
+	background: #d9ebe1;
+	border-radius: 2px;
+	box-shadow: 0 1px #2d7356;
+}
+.document [data-page-break] {
+	border-bottom: 1px dashed #718581;
+	margin: 1.4rem 0;
+}
+.document [data-page-break-label] {
+	color: #4d6962;
+	font:
+		0.75rem system-ui,
+		sans-serif;
+}
+
+.imageBox {
+	max-width: 100%;
+	margin: 0.5em 0;
+	break-inside: avoid;
+}
+.imageBox img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	object-position: left center;
+}
+.sheet {
+	width: min(100%, 210mm);
+	min-height: min(65vh, 297mm);
+	padding: min(6vw, 15mm);
+}
+.printRoot {
+	display: none;
+}
+
+@page agreement-a4 {
+	size: A4;
+	margin: 15mm;
+}
+
+@media print {
+	body:has(.printRoot) > :not(.printRoot) {
+		display: none;
+	}
+	body:has(.printRoot) {
+		margin: 0;
+		background: white;
+	}
+	.printRoot {
+		display: block;
+		page: agreement-a4;
+	}
+	.printRoot [data-page-break] {
+		border: 0;
+		height: 0;
+		margin: 0;
+		break-after: page;
+	}
+	.printRoot [data-page-break]:last-child {
+		display: none;
+	}
+	.printRoot :is(h1, h2, h3) {
+		break-after: avoid;
+	}
+}

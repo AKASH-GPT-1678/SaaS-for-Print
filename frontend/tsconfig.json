@@ -33,5 +33,5 @@
 		"dist/e2e/types/**/*.ts",
 		"dist/e2e/dev/types/**/*.ts"
 	],
-	"exclude": ["node_modules"]
+	"exclude": ["node_modules", "dist"]
 }

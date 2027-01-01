@@ -119,11 +119,24 @@ const useQRCodes = () => {
 		});
 	}
 
+	async function setQrActive(id: string, active: boolean) {
+		return run(async () => {
+			await api.patch(`/qr/${id}/status`, { active });
+			setProgress(
+				active
+					? "QR code is active again."
+					: "QR code paused. New uploads through it are blocked.",
+			);
+			return true;
+		});
+	}
+
 	return {
 		getQrCodes,
 		createQr,
 		resumeCheckout,
 		retryGeneration,
+		setQrActive,
 		busy,
 		error,
 		progress,

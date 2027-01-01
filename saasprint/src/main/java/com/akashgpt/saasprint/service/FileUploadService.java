@@ -27,7 +27,7 @@ import java.util.UUID;
 public class FileUploadService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "png"
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "png", "jpg", "jpeg"
     );
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
@@ -41,6 +41,7 @@ public class FileUploadService {
             "text/plain",
             "text/csv",
             "image/png",
+            "image/jpeg",
             "application/octet-stream"
     );
 

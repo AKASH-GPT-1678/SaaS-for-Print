@@ -21,7 +21,9 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private static final Set<String> PUBLIC_AUTH_PATHS = Set.of(
             "/auth/login",
-            "/auth/register"
+            "/auth/register",
+            "/auth/forgot-password",
+            "/auth/reset-password"
     );
 
     private final JwtService jwtService;

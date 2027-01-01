@@ -63,6 +63,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/auth/login", "/auth/register").permitAll()
+                        .requestMatchers("/auth/forgot-password", "/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/qr/public/**").permitAll()
                         .requestMatchers("/docs/upload").permitAll()
                         .requestMatchers(HttpMethod.GET, "/qr/pricing").permitAll()
                         .requestMatchers("/ws/**").permitAll()

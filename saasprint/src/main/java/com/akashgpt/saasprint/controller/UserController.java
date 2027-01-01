@@ -81,7 +81,8 @@ public class UserController {
         );
 
         LoginData data = new LoginData();
-        data.setToken(jwtService.generateToken(authentication.getName()));
+        data.setToken(jwtService.generateToken(authentication.getName(),
+                dbUser.getAuthVersion() == null ? 0 : dbUser.getAuthVersion()));
         data.setUserid(dbUser.getId());
         data.setEmail(dbUser.getEmail());
         data.setRemarks("User Logged in Successfully");
