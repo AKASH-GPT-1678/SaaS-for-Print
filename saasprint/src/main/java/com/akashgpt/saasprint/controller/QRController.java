@@ -76,6 +76,10 @@ public class QRController {
     })
     public List<QRCodeResponse> list() throws Exception { return qrService.list(); }
 
+    @GetMapping("/pricing")
+    @Operation(summary = "Read the current QR price", security = {})
+    public QRServiceImpl.Price pricing() { return qrService.price(); }
+
     @PostMapping("/orders")
     @Operation(summary = "Create a QR payment order",
             description = "Creates a pending QR record and a Razorpay checkout order at the server-defined price.")

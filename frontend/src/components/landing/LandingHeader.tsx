@@ -2,20 +2,27 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRef } from "react";
 import { useAuthStore } from "@/stores/auth-store";
 import { cx } from "./landingStyles";
 
 const navigation = [
-	["The toolkit", "#toolkit"],
-	["How it works", "#how"],
-	["For your shop", "#fit"],
-	["Coming next", "#next"],
+	["The toolkit", "/#toolkit"],
+	["How it works", "/#how"],
+	["Pricing", "/pricing"],
+	["Help", "/help"],
 ] as const;
 
 export function LandingHeader() {
+	const pathname = usePathname();
+	const mobileMenu = useRef<HTMLDetailsElement>(null);
 	const token = useAuthStore((state) => state.token);
 	const isHydrated = useAuthStore((state) => state.isHydrated);
 	const isLoggedIn = isHydrated && Boolean(token);
+	const closeMobileMenu = () => {
+		mobileMenu.current?.removeAttribute("open");
+	};
 
 	return (
 		<>
@@ -28,17 +35,21 @@ export function LandingHeader() {
 			</div>
 			<header className={cx("site-header")} id="top">
 				<div className={cx("container nav")}>
-					<a className={cx("brand")} href="#top" aria-label="Printar home">
+					<Link className={cx("brand")} href="/" aria-label="Printar home">
 						<Image src="/logo.svg" width={38} height={38} alt="" />
 						<span>
 							Printar<span className={cx("brand-dot")}>.</span>
 						</span>
-					</a>
+					</Link>
 					<nav className={cx("nav-links")} aria-label="Main navigation">
 						{navigation.map(([label, href]) => (
-							<a href={href} key={href}>
+							<Link
+								href={href}
+								key={href}
+								aria-current={pathname === href ? "page" : undefined}
+							>
 								{label}
-							</a>
+							</Link>
 						))}
 					</nav>
 					<div className={cx("nav-actions")}>
@@ -58,7 +69,7 @@ export function LandingHeader() {
 							</Link>
 						)}
 					</div>
-					<details className={cx("mobile-nav")}>
+					<details ref={mobileMenu} className={cx("mobile-nav")}>
 						<summary aria-label="Open navigation">
 							<span />
 							<span />
@@ -66,14 +77,23 @@ export function LandingHeader() {
 						</summary>
 						<nav aria-label="Mobile navigation">
 							{navigation.map(([label, href]) => (
-								<a href={href} key={href}>
+								<Link
+									href={href}
+									key={href}
+									aria-current={pathname === href ? "page" : undefined}
+									onClick={closeMobileMenu}
+								>
 									{label}
-								</a>
+								</Link>
 							))}
 							{isLoggedIn ? (
-								<Link href="/dashboard">Dashboard ↗</Link>
+								<Link href="/dashboard" onClick={closeMobileMenu}>
+									Dashboard ↗
+								</Link>
 							) : (
-								<Link href="/login">Sign in ↗</Link>
+								<Link href="/login" onClick={closeMobileMenu}>
+									Sign in ↗
+								</Link>
 							)}
 						</nav>
 					</details>

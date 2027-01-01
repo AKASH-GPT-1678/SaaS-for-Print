@@ -161,6 +161,23 @@ export function RegisterForm() {
 					<ArrowRight size={17} aria-hidden="true" />
 				</Button>
 			</form>
+			<p className="mt-4 text-center text-sm text-[#667477]">
+				Read Printar’s{" "}
+				<Link
+					href="/terms"
+					className="font-medium text-[#275e4c] underline underline-offset-4"
+				>
+					Terms
+				</Link>{" "}
+				and{" "}
+				<Link
+					href="/privacy"
+					className="font-medium text-[#275e4c] underline underline-offset-4"
+				>
+					Privacy Policy
+				</Link>
+				.
+			</p>
 			<p className="mt-6 text-center text-sm text-[#667477]">
 				Already have an account?{" "}
 				<Link

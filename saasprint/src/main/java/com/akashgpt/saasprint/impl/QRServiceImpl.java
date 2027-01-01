@@ -20,6 +20,7 @@ import java.util.*;
 
 @Service
 public class QRServiceImpl implements QRService {
+    private static final String CURRENCY = "INR";
     private final DocumentService documents;
     private final UserRepo users;
     private final QRCodeRepo codes;
@@ -28,6 +29,12 @@ public class QRServiceImpl implements QRService {
     private final String frontend;
     private final int price;
     private final boolean awsStorageEnabled;
+
+    public record Price(int amountPaise, String currency) {}
+
+    public Price price() {
+        return new Price(price, CURRENCY);
+    }
 
     public QRServiceImpl(DocumentService documents, UserRepo users, QRCodeRepo codes,
             FileUploadService storage, QrPaymentGateway payments,
@@ -77,8 +84,8 @@ public class QRServiceImpl implements QRService {
         qr.setUser(user);
         qr.setName(name.trim());
         qr.setAmountPaise(price);
-        qr.setCurrency("INR");
-        var order = payments.createOrder(price, "INR", UUID.randomUUID().toString());
+        qr.setCurrency(CURRENCY);
+        var order = payments.createOrder(price, CURRENCY, UUID.randomUUID().toString());
         qr.setPaymentOrderId(order.id());
         codes.saveAndFlush(qr);
         return checkout(qr);

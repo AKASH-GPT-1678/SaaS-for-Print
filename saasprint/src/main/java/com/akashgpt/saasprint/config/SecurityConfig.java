@@ -66,6 +66,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/forgot-password", "/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/qr/public/**").permitAll()
                         .requestMatchers("/docs/upload").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/qr/pricing").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/qr/**").authenticated()
